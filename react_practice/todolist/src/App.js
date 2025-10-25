@@ -1,74 +1,138 @@
-import React, { useState } from 'react'; // ① useState をインポート
+import React, { useState, useEffect } from 'react';
 import './App.css';
 
-function App() {
-  // ② Stateの定義
-  // todos: ToDoリストの項目を保存する配列
-  // setTodos: todosを更新するための関数
-  const [todos, setTodos] = useState([]); // 初期値は空の配列
+// 個々のTodoListコンポーネント
+const TodoList = ({ list, onUpdateList, onDeleteList }) => {
+  const [newTaskText, setNewTaskText] = useState('');
 
-  // ③ 新しいToDoを入力するためのState
-  const [newTodoText, setNewTodoText] = useState(''); // 初期値は空の文字列
-
-  // ④ ToDoを追加する関数
-  const handleAddTodo = () => {
-    // 入力欄が空の場合は何もしない
-    if (newTodoText.trim() === '') {
-      return;
-    }
-
-    // 新しいToDoオブジェクトを作成（idはユニークな値としてDate.now()を使用）
-    const newTodo = {
-      id: Date.now(), // 現在のタイムスタンプをIDにする（簡易的）
-      text: newTodoText,
+  // タスクを追加
+  const handleAddTask = () => {
+    if (newTaskText.trim() === '') return;
+    const newTask = {
+      id: Date.now(),
+      text: newTaskText,
+      completed: false
     };
-
-    // todos配列に新しいToDoを追加し、Stateを更新
-    // ...todos は既存のtodosを全て展開する（コピーする）
-    setTodos([...todos, newTodo]);
-
-    // 入力欄をクリアする
-    setNewTodoText('');
+    // 更新されたタスク配列を持つ新しいリストオブジェクトを作成
+    const updatedList = { ...list, tasks: [...list.tasks, newTask] };
+    onUpdateList(updatedList); // 親コンポーネントのStateを更新
+    setNewTaskText('');
   };
 
-  // ⑤ ToDoを削除する関数
-  const handleDeleteTodo = (idToDelete) => {
-    // 削除したいID以外のToDoだけをフィルタリングして新しい配列を作成
-    const updatedTodos = todos.filter(todo => todo.id !== idToDelete);
-    // Stateを更新
-    setTodos(updatedTodos);
+  // タスクを削除
+  const handleDeleteTask = (taskId) => {
+    const updatedTasks = list.tasks.filter(task => task.id !== taskId);
+    const updatedList = { ...list, tasks: updatedTasks };
+    onUpdateList(updatedList);
+  };
+
+  // タスクの完了/未完了を切り替え
+  const handleToggleTask = (taskId) => {
+    const updatedTasks = list.tasks.map(task =>
+      task.id === taskId ? { ...task, completed: !task.completed } : task
+    );
+    const updatedList = { ...list, tasks: updatedTasks };
+    onUpdateList(updatedList);
+  };
+
+  return (
+    <div className="todo-list">
+      <div className="todo-list-header">
+        <h3>{list.title}</h3>
+        <button onClick={() => onDeleteList(list.id)} className="delete-list-btn">削除</button>
+      </div>
+      <div className="add-task-form">
+        <input
+          type="text"
+          value={newTaskText}
+          onChange={(e) => setNewTaskText(e.target.value)}
+          placeholder="新しいタスク"
+        />
+        <button onClick={handleAddTask}>追加</button>
+      </div>
+      <ul>
+        {list.tasks.map(task => (
+          <li key={task.id}>
+            <span
+              className={task.completed ? 'completed' : ''}
+              onClick={() => handleToggleTask(task.id)}
+            >
+              {task.text}
+            </span>
+            <button onClick={() => handleDeleteTask(task.id)} className="delete-task-btn">✕</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+
+// アプリケーション全体
+function App() {
+  const [taskLists, setTaskLists] = useState(() => {
+    try {
+      const savedLists = localStorage.getItem('taskLists');
+      return savedLists ? JSON.parse(savedLists) : [];
+    } catch (error) {
+      console.error("Failed to parse taskLists from localStorage", error);
+      return [];
+    }
+  });
+
+  const [newListName, setNewListName] = useState('');
+
+  useEffect(() => {
+    localStorage.setItem('taskLists', JSON.stringify(taskLists));
+  }, [taskLists]);
+
+  const handleAddTaskList = () => {
+    if (newListName.trim() === '') return;
+    const newList = {
+      id: Date.now(),
+      title: newListName,
+      tasks: []
+    };
+    setTaskLists([...taskLists, newList]);
+    setNewListName('');
+  };
+  
+  const handleDeleteTaskList = (listId) => {
+    setTaskLists(taskLists.filter(list => list.id !== listId));
+  };
+
+  // 特定のリストを更新するための関数
+  const handleUpdateList = (updatedList) => {
+    setTaskLists(
+      taskLists.map(list => (list.id === updatedList.id ? updatedList : list))
+    );
   };
 
   return (
     <div className="App">
-      <div className="container">
-        <h1>React ToDoリスト</h1>
-
-        {/* ⑥ ToDo入力フォーム */}
-        <div>
-          <input
-            type="text"
-            value={newTodoText} // inputの表示値をStateと同期
-            onChange={(e) => setNewTodoText(e.target.value)} // 入力値が変更されたらStateを更新
-            placeholder="新しいToDoを入力"
+      <h1>My Todo Lists 📝</h1>
+      <div className="add-list-form">
+        <input
+          type="text"
+          value={newListName}
+          onChange={(e) => setNewListName(e.target.value)}
+          placeholder="新しいリスト名（例：仕事、買い物）"
+          onKeyPress={(e) => e.key === 'Enter' && handleAddTaskList()}
+        />
+        <button onClick={handleAddTaskList}>リストを追加</button>
+      </div>
+      <div className="task-lists-container">
+        {taskLists.map(list => (
+          <TodoList
+            key={list.id}
+            list={list}
+            onUpdateList={handleUpdateList}
+            onDeleteList={handleDeleteTaskList}
           />
-          <button onClick={handleAddTodo}>追加</button> {/* クリックでToDo追加関数を呼び出す */}
-        </div>
-
-        {/* ⑦ ToDoリストの表示 */}
-        <ul>
-          {/* todos配列の各項目を<li>として表示 */}
-          {todos.map(todo => (
-            <li key={todo.id}> {/* keyはReactが要素を識別するために必要 */}
-              <span>{todo.text}</span>
-              <button onClick={() => handleDeleteTodo(todo.id)}>削除</button> {/* クリックでToDo削除関数を呼び出す */}
-            </li>
-          ))}
-          {todos.length === 0 && <p>ToDoがありません。追加してみましょう！</p>} {/* ToDoがない場合の表示 */}
-        </ul>
+        ))}
       </div>
     </div>
   );
 }
 
-export default App; // このコンポーネントを他のファイルで使えるようにエクスポート
+export default App;
