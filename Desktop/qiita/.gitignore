@@ -2,3 +2,5 @@
 node_modules
 .pyenv/
 .npm/
+*.py
+*.pyc
